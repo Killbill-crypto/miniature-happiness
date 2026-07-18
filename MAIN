@@ -1,8 +1,7 @@
 from fastapi import FastAPI, Form, HTTPException  # type: ignore[import]
 from fastapi.middleware.cors import CORSMiddleware  # type: ignore[import]
 from pydantic import BaseModel
-from typing import List, Dict, Any, 
-import json
+from typing import List, Dict
 
 app = FastAPI()
 
