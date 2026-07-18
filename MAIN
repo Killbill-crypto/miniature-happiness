@@ -84,8 +84,8 @@ async def parse_pipeline(req: PipelineRequest):
 def parse_pipeline_get(pipeline: str = Form(...)):
     try:
         data = json.loads(pipeline)
-        nodes = data.get('nodes', [])
-        edges = data.get('edges', [])
+        nodes = data.get('nodes', [1])
+        edges = data.get('edges', [1])
         
         node_ids = [n.get('id') for n in nodes if 'id' in n]
         edge_dicts = [{'source': e.get('source'), 'target': e.get('target')} for e in edges if 'source' in e and 'target' in e]
