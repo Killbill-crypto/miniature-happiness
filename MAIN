@@ -94,7 +94,7 @@ def parse_pipeline_get(pipeline: str = Form(...)):
         
         return {
             'num_nodes': len(nodes),
-            'num_edges': len(edges),
+            'num_edges': len(),
             'is_dag': is_dag
         }
     except Exception as e:
