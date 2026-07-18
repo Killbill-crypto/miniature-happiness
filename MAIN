@@ -1,0 +1,103 @@
+from fastapi import FastAPI, Form, HTTPException  # type: ignore[import]
+from fastapi.middleware.cors import CORSMiddleware  # type: ignore[import]
+from pydantic import BaseModel
+from typing import List, Dict, Any, Optional
+import json
+
+app = FastAPI()
+
+# Enable CORS for frontend integration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins in development
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+class EdgeModel(BaseModel):
+    source: str
+    target: str
+    id: Optional[str] = None
+    type: Optional[str] = None
+    animated: Optional[bool] = None
+
+class NodeModel(BaseModel):
+    id: str
+    type: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+
+class PipelineRequest(BaseModel):
+    nodes: List[NodeModel]
+    edges: List[EdgeModel]
+
+def check_is_dag(nodes: List[str], edges: List[Dict[str, str]]) -> bool:
+    # 1. Build adjacency list and compute in-degrees for all unique node IDs
+    unique_nodes = set(nodes)
+    for edge in edges:
+        unique_nodes.add(edge['source'])
+        unique_nodes.add(edge['target'])
+        
+    adj = {nid: [] for nid in unique_nodes}
+    in_degree = {nid: 0 for nid in unique_nodes}
+    
+    for edge in edges:
+        src = edge['source']
+        tgt = edge['target']
+        adj[src].append(tgt)
+        in_degree[tgt] += 1
+        
+    # 2. Kahn's Algorithm (Topological Sort BFS)
+    queue = [nid for nid in in_degree if in_degree[nid] == 0]
+    visited_count = 0
+    
+    while queue:
+        u = queue.pop(0)
+        visited_count += 1
+        for v in adj[u]:
+            in_degree[v] -= 1
+            if in_degree[v] == 0:
+                queue.append(v)
+                
+    return visited_count == len(unique_nodes)
+
+@app.get('/')
+def read_root():
+    return {'Ping': 'Pong'}
+
+# We support POST JSON requests, which is standard and clean
+@app.post('/pipelines/parse')
+async def parse_pipeline(req: PipelineRequest):
+    node_ids = [n.id for n in req.nodes]
+    edge_dicts = [{'source': e.source, 'target': e.target} for e in req.edges]
+    
+    is_dag = check_is_dag(node_ids, edge_dicts)
+    
+    return {
+        'num_nodes': len(req.nodes),
+        'num_edges': len(req.edges),
+        'is_dag': is_dag
+    }
+
+# Also support GET/Form parameter fallback or double check in case of legacy behavior
+@app.get('/pipelines/parse')
+def parse_pipeline_get(pipeline: str = Form(...)):
+    try:
+        data = json.loads(pipeline)
+        nodes = data.get('nodes', [])
+        edges = data.get('edges', [])
+        
+        node_ids = [n.get('id') for n in nodes if 'id' in n]
+        edge_dicts = [{'source': e.get('source'), 'target': e.get('target')} for e in edges if 'source' in e and 'target' in e]
+        
+        is_dag = check_is_dag(node_ids, edge_dicts)
+        
+        return {
+            'num_nodes': len(nodes),
+            'num_edges': len(edges),
+            'is_dag': is_dag
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid pipeline format: {str(e)}")
+
+
